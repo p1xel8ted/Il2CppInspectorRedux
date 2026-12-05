@@ -9,7 +9,7 @@ public class CliClient : IDisposable
 {
     public bool ImportCompleted { get; private set; }
 
-    private volatile int _finishedLoadingCount = 0;
+    private readonly SemaphoreSlim _loadingCompletions = new(0);
 
     private readonly HubConnection _connection;
     private readonly List<IDisposable> _commandListeners = [];
@@ -68,9 +68,8 @@ public class CliClient : IDisposable
 
     public async ValueTask WaitForLoadingToFinishAsync(CancellationToken cancellationToken = default)
     {
-        var currentLoadingCount = _finishedLoadingCount;
-        while (_finishedLoadingCount == currentLoadingCount)
-            await Task.Delay(10, cancellationToken);
+        // Preserve completion even when it arrives before the hub invocation returns.
+        await _loadingCompletions.WaitAsync(cancellationToken);
     }
 
     private async Task ShowLogMessage(string message)
@@ -107,7 +106,7 @@ public class CliClient : IDisposable
     private void FinishLoading()
     {
         _logMessageChannel?.Writer.Complete();
-        Interlocked.Increment(ref _finishedLoadingCount);
+        _loadingCompletions.Release();
     }
 
     private static void ShowInfoToast(string message)
