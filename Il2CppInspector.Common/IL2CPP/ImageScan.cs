@@ -303,7 +303,9 @@ namespace Il2CppInspector
                         && mr.FieldOffsetsCount == metadata.Types.Length
                         && mr is { GenericInstsCount: > 0, GenericClassesCount: > 0 }
                         && Image.TryMapVATR(mr.FieldOffsets, out _)
-                        && (Image.Version < MetadataVersions.V270 || mr.MetadataUsagesCount == 0))
+                        && (Image.Version < MetadataVersions.V270 || mr.MetadataUsagesCount == 0
+                            // Some builds (REPLACED after its Dec 2026 update) still fill in the metadata usages table.
+                            || Image.TryMapVATR(mr.MetadataUsages, out _)))
                     {
                         metadataRegistration = va;
                         break;
